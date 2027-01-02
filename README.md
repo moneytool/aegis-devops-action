@@ -36,6 +36,14 @@ The result goes to the job summary and, on pull requests, to a comment that's up
    aegis sign --key file:aegis.key .aegis/*.yaml .aegis/sources
    ```
 
+   Or sign it with an SSH key, and the workflow needs no secret:
+
+   ```bash
+   aegis sign --ssh-key ~/.ssh/id_ed25519 .aegis
+   ```
+
+   Then set `signing-key` below to the public key itself, the line in `~/.ssh/id_ed25519.pub`. The job can check the policy with it but not sign one. Someone who can change both the policy and the workflow can still put in their own key, so review changes to the workflow file. This needs aegis-devops 1.9.0 or newer (the default); see [the details and limits](https://github.com/moneytool/aegis-devops/blob/main/docs/configuration.md#signing-with-an-ssh-key).
+
 2. Add the step after `terraform plan`:
 
 ```yaml
@@ -94,9 +102,9 @@ jobs:
 | `config-dir` | Aegis's search order | Policy directory. Empty means `$AEGIS_CONFIG_DIR`, then `./.aegis`, then `~/.config/aegis`. |
 | `fail-on` | `block` | `block` fails on BLOCK; `escalate` fails on ESCALATE or BLOCK; `never` only reports. |
 | `comment` | `true` | Post or update a pull request comment. Needs `pull-requests: write`. Without it you get a warning, not a failure. |
-| `signing-key` | (empty) | Key the policy files are signed with, from a secret. Empty falls back to `$AEGIS_SIGNING_KEY`, then the example key from `aegis init`. |
+| `signing-key` | (empty) | Key the policy files are signed with, from a secret, or the SSH public key that checks them (no secret needed). Empty falls back to `$AEGIS_SIGNING_KEY`, then the example key from `aegis init`. |
 | `github-token` | `github.token` | Token for the comment. |
-| `aegis-version` | `1.8.0` | aegis-devops version installed from PyPI. |
+| `aegis-version` | `1.9.0` | aegis-devops version installed from PyPI. |
 | `budget` | `off` | `setup` / `report`: the session budget cap for coding agents in this job ([below](#budget-cap-for-coding-agents-in-a-workflow)). `off` checks a plan. |
 | `agents` | `claude` | With `budget: setup`: comma-separated agents to install the budget hooks for (`claude`, `codex`, `gemini`, `opencode`, `copilot`). |
 | `escalate-scripts` | `false` | With `budget: setup` (ignored otherwise): install the hooks with `--escalate-scripts`. Commands that run code aegis cannot read (scripts, `make`/`npm run`, inline or piped code) are escalated: blocked in Codex, Gemini CLI and OpenCode; an "ask" in Claude Code and Copilot CLI, which is not guaranteed to block in a headless run. Needs aegis-devops 1.2.0+ (the default). |
