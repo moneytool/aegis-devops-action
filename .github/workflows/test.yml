@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Example policy
-        run: pipx run --spec aegis-devops==1.8.0 aegis init .aegis
+        run: pipx run --spec aegis-devops==1.9.0 aegis init .aegis
 
       - name: Allowed plan
         id: allow
@@ -54,6 +54,64 @@ jobs:
           test "$BLOCK_CITES" = plan-no-db-deletes
           test "$ESCALATE" = ESCALATE
 
+  ssh-public-key:
+    # a policy signed with an SSH key, checked with the public key only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Example policy signed with an SSH key
+        id: policy
+        run: |
+          set -euo pipefail
+          ssh-keygen -q -t ed25519 -N '' -C test -f "$RUNNER_TEMP/policy"
+          pipx run --spec aegis-devops==1.9.0 aegis init .aegis
+          pipx run --spec aegis-devops==1.9.0 aegis sign --ssh-key "$RUNNER_TEMP/policy" .aegis
+          echo "key=$(cat "$RUNNER_TEMP/policy.pub")" >> "$GITHUB_OUTPUT"
+          rm "$RUNNER_TEMP/policy"
+
+      - name: Allowed plan
+        id: allow
+        uses: ./
+        with:
+          plan: tests/plans/allow.json
+          comment: "false"
+          signing-key: ${{ steps.policy.outputs.key }}
+
+      - name: Blocked plan
+        id: block
+        continue-on-error: true
+        uses: ./
+        with:
+          plan: tests/plans/block-db-delete.json
+          comment: "false"
+          signing-key: ${{ steps.policy.outputs.key }}
+
+      - name: Change the policy
+        run: echo "# changed" >> .aegis/authority.example.yaml
+
+      - name: A changed policy is refused
+        id: changed
+        continue-on-error: true
+        uses: ./
+        with:
+          plan: tests/plans/allow.json
+          comment: "false"
+          signing-key: ${{ steps.policy.outputs.key }}
+
+      - name: Assert results
+        env:
+          ALLOW: ${{ steps.allow.outputs.verdict }}
+          BLOCK: ${{ steps.block.outputs.verdict }}
+          CHANGED: ${{ steps.changed.outputs.verdict }}
+          CHANGED_OUTCOME: ${{ steps.changed.outcome }}
+        run: |
+          set -x
+          test "$ALLOW" = ALLOW
+          test "$BLOCK" = BLOCK
+          test "$CHANGED_OUTCOME" = failure
+          test "$CHANGED" != ALLOW
+
   binary-plan:
     runs-on: ubuntu-latest
     steps:
@@ -64,7 +122,7 @@ jobs:
           terraform_wrapper: false
 
       - name: Example policy
-        run: pipx run --spec aegis-devops==1.8.0 aegis init .aegis
+        run: pipx run --spec aegis-devops==1.9.0 aegis init .aegis
 
       - name: Terraform plan
         working-directory: tests/tf
@@ -89,9 +147,9 @@ jobs:
 
       - name: Example policy with a signed budget
         run: |
-          pipx run --spec aegis-devops==1.8.0 aegis init .aegis
+          pipx run --spec aegis-devops==1.9.0 aegis init .aegis
           printf 'principal: admin\nunit: tokens\nsession: {limit: 1000}\nproject_day: {limit: 100000}\n' > .aegis/budget.yaml
-          pipx run --spec aegis-devops==1.8.0 aegis sign --key file:.aegis/example-signing.key .aegis/budget.yaml
+          pipx run --spec aegis-devops==1.9.0 aegis sign --key file:.aegis/example-signing.key .aegis/budget.yaml
 
       - name: Budget setup
         id: setup
@@ -154,7 +212,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Example policy without a budget
-        run: pipx run --spec aegis-devops==1.8.0 aegis init .aegis
+        run: pipx run --spec aegis-devops==1.9.0 aegis init .aegis
 
       - name: Budget setup without budget.yaml fails
         id: setup
@@ -181,9 +239,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir sub && cd sub
-          pipx run --spec aegis-devops==1.8.0 aegis init .aegis
+          pipx run --spec aegis-devops==1.9.0 aegis init .aegis
           printf 'principal: admin\nunit: tokens\nsession: {limit: 1000}\nproject_day: {limit: 100000}\n' > .aegis/budget.yaml
-          pipx run --spec aegis-devops==1.8.0 aegis sign --key file:.aegis/example-signing.key .aegis/budget.yaml
+          pipx run --spec aegis-devops==1.9.0 aegis sign --key file:.aegis/example-signing.key .aegis/budget.yaml
           echo "key=$(grep -v '^#' .aegis/example-signing.key | tr -d ' \n')" >> "$GITHUB_OUTPUT"
           mv .aegis/example-signing.key "$RUNNER_TEMP/"
 
@@ -222,9 +280,9 @@ jobs:
 
       - name: Example policy with a signed budget
         run: |
-          pipx run --spec aegis-devops==1.8.0 aegis init .aegis
+          pipx run --spec aegis-devops==1.9.0 aegis init .aegis
           printf 'principal: admin\nunit: tokens\nsession: {limit: 1000}\nproject_day: {limit: 100000}\n' > .aegis/budget.yaml
-          pipx run --spec aegis-devops==1.8.0 aegis sign --key file:.aegis/example-signing.key .aegis/budget.yaml
+          pipx run --spec aegis-devops==1.9.0 aegis sign --key file:.aegis/example-signing.key .aegis/budget.yaml
 
       - name: Budget setup with escalate-scripts
         id: setup

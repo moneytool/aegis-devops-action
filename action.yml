@@ -40,7 +40,7 @@ inputs:
     default: "true"
   signing-key:
     description: >
-      Key your policy files are signed with. Pass it from a repository secret. Empty means Aegis's default: $AEGIS_SIGNING_KEY, then the
+      Key your policy files are signed with, from a repository secret, or the SSH public key that checks them, which needs no secret. Empty means Aegis's default: $AEGIS_SIGNING_KEY, then the
       example key that `aegis init` writes next to the example policy.
     required: false
     default: ""
@@ -51,7 +51,7 @@ inputs:
   aegis-version:
     description: Version of the aegis-devops package to install from PyPI.
     required: false
-    default: "1.8.0"
+    default: "1.9.0"
   budget:
     description: >
       The session budget cap for coding agents run in this job. `off` (default) checks a plan.
